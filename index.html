@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- 别被搜索引擎收录：没有邀请码进不去，但也没必要出现在搜索结果里 -->
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+<meta name="referrer" content="no-referrer">
+<title>投件箱</title>
+<style>
+  :root{
+    --bg:#f7f5f2; --card:#fff; --ink:#2b2824; --mute:#8a8176;
+    --line:#e7e1d9; --accent:#c4703a; --accent-soft:#fdf3ec;
+    --ok:#4a8a5c; --warn:#b4762a; --err:#b5503f;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB",sans-serif;
+    padding:env(safe-area-inset-top) 0 calc(40px + env(safe-area-inset-bottom));
+  }
+  .wrap{max-width:680px;margin:0 auto;padding:0 20px}
+  header{padding:44px 0 28px}
+  h1{margin:0 0 6px;font-size:25px;font-weight:600;letter-spacing:.5px}
+  .sub{color:var(--mute);font-size:14px}
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:24px;margin-bottom:18px;
+  }
+  label{display:block;font-size:13px;color:var(--mute);margin-bottom:8px;letter-spacing:.3px}
+  input[type=text],textarea,select{
+    width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:9px;
+    font-family:inherit;font-size:15px;background:#fff;color:var(--ink);
+    transition:border-color .15s;
+  }
+  input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent)}
+  textarea{min-height:130px;resize:vertical;line-height:1.7}
+  .field{margin-bottom:20px}
+  .field:last-child{margin-bottom:0}
+  .kinds{display:flex;gap:10px}
+  .kind{
+    flex:1;padding:13px;text-align:center;border:1px solid var(--line);
+    border-radius:9px;cursor:pointer;background:#fff;transition:all .15s;font-size:15px;
+  }
+  .kind.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:600}
+  #drop{
+    border:1.5px dashed var(--line);border-radius:11px;padding:34px 20px;
+    text-align:center;color:var(--mute);cursor:pointer;transition:all .15s;background:#fdfcfa;
+  }
+  #drop.over{border-color:var(--accent);background:var(--accent-soft)}
+  #drop b{color:var(--accent);font-weight:600}
+  .files{margin-top:12px}
+  .file{
+    display:flex;align-items:center;gap:10px;padding:9px 12px;background:#fbf9f6;
+    border:1px solid var(--line);border-radius:8px;margin-bottom:7px;font-size:14px;
+  }
+  .file .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .file .sz{color:var(--mute);font-size:12px;flex-shrink:0}
+  .file .rm{color:var(--mute);cursor:pointer;padding:0 4px;flex-shrink:0;font-size:17px;line-height:1}
+  .file .rm:hover{color:var(--err)}
+  .bar{height:3px;background:var(--line);border-radius:2px;overflow:hidden;margin-top:7px}
+  .bar i{display:block;height:100%;background:var(--accent);width:0;transition:width .2s}
+  button.go{
+    width:100%;padding:14px;background:var(--accent);color:#fff;border:0;
+    border-radius:10px;font-size:16px;font-weight:600;cursor:pointer;
+    font-family:inherit;transition:opacity .15s;
+  }
+  button.go:disabled{opacity:.45;cursor:not-allowed}
+  .msg{padding:12px 14px;border-radius:9px;margin-bottom:16px;font-size:14px;display:none}
+  .msg.show{display:block}
+  .msg.ok{background:#eef6f0;color:var(--ok)}
+  .msg.err{background:#fcefec;color:var(--err)}
+  h2{font-size:14px;color:var(--mute);font-weight:600;margin:32px 0 12px;letter-spacing:.4px}
+  .task{border-bottom:1px solid var(--line);padding:15px 0}
+  .task:last-child{border-bottom:0;padding-bottom:0}
+  .task-top{display:flex;align-items:center;gap:9px;margin-bottom:5px}
+  .st{font-size:11px;padding:2.5px 9px;border-radius:20px;font-weight:600;flex-shrink:0}
+  .st.queued{background:#f0ece6;color:var(--mute)}
+  .st.retrying{background:#fdf3ec;color:var(--warn)}
+  .sys-note{font-size:13px;color:var(--warn);background:#fdf3ec;
+    padding:10px 13px;border-radius:8px;margin-top:9px;line-height:1.6}
+  .st.running{background:#fdf3ec;color:var(--warn)}
+  .st.done{background:#eef6f0;color:var(--ok)}
+  .st.failed{background:#fcefec;color:var(--err)}
+  .task-brief{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+  .task-time{color:var(--mute);font-size:12px;flex-shrink:0}
+  .task-log{
+    font-size:13px;color:var(--mute);background:#fbf9f6;padding:11px 13px;
+    border-radius:8px;margin-top:9px;white-space:pre-wrap;line-height:1.6;
+    max-height:220px;overflow:auto;
+  }
+  .dl{display:inline-block;margin:8px 8px 0 0;padding:7px 13px;background:var(--accent-soft);
+    color:var(--accent);border-radius:7px;text-decoration:none;font-size:13px;font-weight:600}
+  .empty{color:var(--mute);font-size:14px;padding:18px 0}
+  .more{display:inline-block;margin-top:14px;color:var(--mute);font-size:13px;
+    cursor:pointer;border-bottom:1px solid var(--line);padding-bottom:2px}
+  .more:hover{color:var(--accent)}
+  /* 处理完成的提示：固定在底部，点一下消失 */
+  #toast{
+    position:fixed;left:50%;bottom:28px;transform:translate(-50%,120%);
+    background:var(--ink);color:#fff;padding:14px 20px;border-radius:11px;
+    font-size:14.5px;box-shadow:0 8px 28px rgba(0,0,0,.22);cursor:pointer;
+    transition:transform .32s cubic-bezier(.2,.8,.3,1);z-index:50;
+    max-width:min(460px,calc(100vw - 32px));display:flex;align-items:center;gap:11px;
+  }
+  #toast.show{transform:translate(-50%,0)}
+  #toast .dot{width:8px;height:8px;border-radius:50%;background:#6ec98a;flex-shrink:0}
+  #toast .x{opacity:.5;font-size:17px;flex-shrink:0;margin-left:3px}
+  .task.fresh{animation:flash 2.4s ease-out}
+  @keyframes flash{0%,22%{background:var(--accent-soft)}100%{background:transparent}}
+  .tip{font-size:12px;color:var(--mute);margin-top:7px;line-height:1.5}
+  #gate{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;
+    justify-content:center;z-index:9;padding:20px}
+  #gate .card{max-width:320px;width:100%;margin:0;text-align:center}
+  @media(max-width:520px){header{padding:30px 0 20px}.card{padding:19px}}
+</style>
+</head>
+<body>
+
+<div id="gate">
+  <div class="card">
+    <h1 style="font-size:20px">投件箱</h1>
+    <p class="sub" style="margin:8px 0 18px">请输入邀请码</p>
+    <input type="text" id="code" placeholder="邀请码" autocomplete="off">
+    <button class="go" style="margin-top:12px" onclick="enter()">进入</button>
+    <p class="tip" id="gate-err" style="color:var(--err);min-height:18px"></p>
+  </div>
+</div>
+
+<div class="wrap" id="app" style="display:none">
+  <header>
+    <h1>投件箱</h1>
+    <p class="sub">传文件、写要求，提交后就可以关掉。处理完这里会出现下载链接。</p>
+  </header>
+
+  <div class="msg show ok" style="background:#fdf3ec;color:#b4762a">排版预览，假数据。切 PPT / Excel 看各自记录；等几秒会演示完成提示。</div>
+  <div class="msg" id="msg"></div>
+
+  <div class="card">
+    <div class="field">
+      <label>类型</label>
+      <div class="kinds">
+        <div class="kind on" data-kind="ppt">PPT</div>
+        <div class="kind" data-kind="excel">Excel</div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>文件（接着上次改的话可以不传）</label>
+      <div id="drop">
+        拖文件到这里，或<b>点击选择</b>
+        <input type="file" id="pick" multiple hidden>
+      </div>
+      <div class="files" id="files"></div>
+    </div>
+
+    <div class="field">
+      <label>要改什么</label>
+      <textarea id="brief" placeholder="越具体越好。例如：&#10;1. 把所有编号后面的规格标成红色&#10;2. 第 12 页之后的图统一压到 1200px&#10;3. 空着的栏位保持空着，不要填默认值&#10;&#10;拿不准的地方写清楚，处理完会告诉你哪些做了、哪些没做。">第 3 页那张图再压一次，上次那版还是太糊</textarea>
+    </div>
+
+    <div class="field">
+      <label>你是谁（可选）</label>
+      <input type="text" id="who" placeholder="方便区分是谁传的" autocomplete="off">
+    </div>
+
+    <button class="go" id="submit" onclick="submit()">提交</button>
+    <p class="tip">提交后会排队处理。处理需要几分钟到几小时，取决于文件大小和当前排队情况。</p>
+  </div>
+
+  <h2 id="list-title">PPT 的记录</h2>
+  <div class="card" id="list"><div class="empty">还没有投过件</div></div>
+  <div style="text-align:center">
+    <span class="more" id="more" onclick="showAll()">看全部历史</span>
+  </div>
+</div>
+
+<div id="toast" onclick="dismissToast()">
+  <span class="dot"></span><span id="toast-text"></span><span class="x">×</span>
+</div>
+
+<script>
+// ===== 周一填这里 =====
+// 用独立的 Supabase 项目，不要跟需求台账共用。
+// 这里只有一个函数地址——没有密钥，也没有邀请码，它们都在服务端。
+const CONFIG = {
+  apiUrl: 'https://<新项目>.supabase.co/functions/v1/taskbox-api',
+};
+// =====================
+
+// 这几个必须定在最前面：首次 refresh() 在下面就会被调用，
+// 用 let/const 定义在后面会撞上 TDZ，错误被 catch 吞掉，
+// 表现是「列表一直空着，要等下一轮轮询才出来」——很难查。
+// —— 排版预览用的假后端，正式版这里是真实请求 ——
+// 演示内容一律中性：不要出现真实客户名、订单号、文件名或业务规则，
+// 这个页面是公开的，泄露的会是投件人公司的东西。
+let ROUND = 0;
+const DONE_TASK = {id:5,status:'done',kind:'excel',brief:'补齐单价和交期，缺数据的标黄',
+  created_at:new Date().toISOString(),
+  result:[{name:'报价表_已补齐.xlsx',url:'#'}],
+  log:'处理说明\n\n改了什么：\n1. 补齐 318 行的单价和交期\n2. 需要确认的 42 行标黄\n\n什么没做：\n- 有 6 行在对照表里查不到，留空没填\n\n需要确认：\n- 那 6 行要不要按最接近的值估一个？'};
+const BASE_ROWS = [
+ {id:4,status:'done',kind:'ppt',brief:'第 3 页那张图再压一次，上次那版还是太糊',created_at:new Date().toISOString(),
+  result:[{name:'产品方案_v2.pptx',url:'#'}],
+  log:'处理说明\n\n改了什么：\n1. 在上次产物基础上，把第 3 页那张图重新压到 1600px\n\n什么没做：\n- 其余页面未动\n\n（这次没有重传文件，用的是上个任务的产物）'},
+ {id:3,status:'queued',kind:'ppt',brief:'把色卡挪到每页左上角',created_at:new Date(Date.now()-600e3).toISOString(),
+  result:[],error:'服务忙或网络不稳'},
+ {id:2,status:'done',kind:'excel',brief:'出对外版，去掉成本相关的两列',created_at:new Date(Date.now()-864e5).toISOString(),
+  result:[{name:'明细表_对外版.xlsx',url:'#'}],
+  log:'处理说明\n\n改了什么：\n1. 删除成本相关的两列\n2. 其余列和格式未动'},
+ {id:1,status:'failed',kind:'excel',brief:'标签模板自动填充',created_at:new Date(Date.now()-1728e5).toISOString(),result:[],
+  error:'模板里有一栏在源文件中有两种写法，不确定该统一成哪种，没敢猜。'},
+];
+let kind = 'ppt', queue = [], showingAll = false;
+let freshIds = [], freshKind = null;
+const BASE_TITLE = document.title;
+
+async function enter(){
+  const v = document.getElementById('code').value.trim();
+  const err = document.getElementById('gate-err');
+  if(!v){ err.textContent = '请输入邀请码'; return; }
+  err.textContent = '验证中…';
+  // 码对不对由服务端说了算，前端没有名单可查
+  localStorage.setItem('tb_code', v);
+  try{
+    await api('list');
+    err.textContent = '';
+    document.getElementById('gate').style.display = 'none';
+    document.getElementById('app').style.display = '';
+    refresh();
+  }catch(e){
+    localStorage.removeItem('tb_code');
+    err.textContent = e.message.includes('邀请码') ? '邀请码不对' : e.message;
+  }
+}
+document.getElementById('code').addEventListener('keydown', e => { if(e.key==='Enter') enter(); });
+// 之前进过的直接放行，码仍会在每次请求时由服务端校验
+if(true){
+  document.getElementById('gate').style.display='none';
+  document.getElementById('app').style.display='';
+  refresh();
+}
+
+document.querySelectorAll('.kind').forEach(el => el.onclick = () => switchKind(el.dataset.kind));
+
+// PPT 和 Excel 是两条独立的线：各自有自己的长期会话和规则，
+// 所以下面的记录也跟着切，不混在一起。
+function switchKind(k){
+  kind = k;
+  document.querySelectorAll('.kind').forEach(el =>
+    el.classList.toggle('on', el.dataset.kind === k));
+  document.getElementById('list-title').textContent =
+    (k === 'ppt' ? 'PPT' : 'Excel') + ' 的记录';
+  render();          // 已选文件列表不动，只是重画
+  refresh();
+}
+
+const drop = document.getElementById('drop'), pick = document.getElementById('pick');
+drop.onclick = () => pick.click();
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); add(e.dataTransfer.files); };
+pick.onchange = () => add(pick.files);
+
+function mb(n){ return n > 1e6 ? (n/1e6).toFixed(1)+' MB' : Math.round(n/1024)+' KB'; }
+
+function add(fl){
+  for(const f of fl) if(!queue.some(q => q.name===f.name && q.size===f.size)) queue.push(f);
+  render();
+}
+function render(){
+  const box = document.getElementById('files');
+  box.innerHTML = queue.map((f,i) => `
+    <div class="file">
+      <span class="nm">${esc(f.name)}</span>
+      <span class="sz">${mb(f.size)}</span>
+      <span class="rm" onclick="rm(${i})">×</span>
+      <div class="bar" style="display:none"><i></i></div>
+    </div>`).join('');
+}
+function rm(i){ queue.splice(i,1); render(); }
+function esc(s){ const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+
+function note(text, cls){
+  const m = document.getElementById('msg');
+  m.textContent = text; m.className = 'msg show ' + cls;
+  if(cls==='ok') setTimeout(()=>m.classList.remove('show'), 6000);
+}
+
+async function api(action, payload={}){
+  if(action !== 'list') throw new Error('这是排版预览，提交不会真的生效');
+  ROUND++;
+  return { tasks: ROUND >= 3 ? [DONE_TASK, ...BASE_ROWS] : BASE_ROWS };
+}
+
+function upload(file, url, onProgress){
+  return new Promise((res, rej) => {
+    const x = new XMLHttpRequest();
+    x.open('PUT', url);
+    if(file.type) x.setRequestHeader('Content-Type', file.type);
+    x.upload.onprogress = e => e.lengthComputable && onProgress(e.loaded/e.total);
+    x.onload = () => x.status < 300 ? res() : rej(new Error('上传失败 '+x.status));
+    x.onerror = () => rej(new Error('上传中断'));
+    x.send(file);
+  });
+}
+
+async function submit(){
+  const brief = document.getElementById('brief').value.trim();
+  if(!brief) return note('写一下要改什么', 'err');
+  // 文件不是必填：接着上次的改时，上次的文件还在，不用重传
+
+  const btn = document.getElementById('submit');
+  btn.disabled = true; btn.textContent = '上传中…';
+
+  try{
+    const files = [];
+    for(let i=0; i<queue.length; i++){
+      const f = queue[i];
+      const bar = document.querySelectorAll('.file')[i].querySelector('.bar');
+      bar.style.display = 'block';
+      const { url, key } = await api('presign', { name: f.name, type: f.type });
+      await upload(f, url, p => bar.querySelector('i').style.width = (p*100)+'%');
+      files.push({ name: f.name, key, size: f.size });
+    }
+
+    btn.textContent = '提交中…';
+    await api('submit', {
+      kind, brief, files,
+      submitter: document.getElementById('who').value.trim() || null,
+    });
+
+    note('提交成功，可以关掉页面了。处理完这里会出现下载链接。', 'ok');
+    queue = []; render();
+    document.getElementById('brief').value = '';
+    refresh();
+  }catch(e){
+    note('出错了：' + e.message, 'err');
+  }finally{
+    btn.disabled = false; btn.textContent = '提交';
+  }
+}
+
+function when(s){
+  const d = new Date(s), n = new Date();
+  const same = d.toDateString() === n.toDateString();
+  const t = d.toTimeString().slice(0,5);
+  return same ? t : `${d.getMonth()+1}/${d.getDate()} ${t}`;
+}
+
+function showAll(){ showingAll = true; document.getElementById('more').style.display='none'; refresh(); }
+
+async function refresh(){
+  let rows;
+  try{
+    rows = (await api('list', showingAll ? { all: true } : {})).tasks;
+  }catch(e){ return; }
+  const box = document.getElementById('list');
+  // 完成提示要跨类型都弹——她正在看 PPT 时，Excel 跑完了也该知道
+  checkDone(rows || []);
+  // 但列表只显示当前这条线的记录
+  const mine = (rows || []).filter(t => t.kind === kind);
+  if(!mine.length){
+    box.innerHTML = `<div class="empty">${kind === 'ppt' ? 'PPT' : 'Excel'} 还没有投过件</div>`;
+    return;
+  }
+  const label = { queued:'排队中', running:'处理中', done:'已完成',
+                  failed:'出错了', needs_input:'待补充' };
+  // 排队中但带着错误信息 = 处理服务那边出了问题，正在自动重试。
+  // 这种要明说，不能只显示「排队中」让她干等；但也得讲清楚不是她的问题。
+  const isRetrying = t => t.status === 'queued' && t.error;
+
+  box.innerHTML = mine.map(t => `
+    <div class="task${freshIds.includes(t.id) ? ' fresh' : ''}">
+      <div class="task-top">
+        <span class="st ${isRetrying(t) ? 'retrying' : t.status}">${
+          isRetrying(t) ? '等待重试' : (label[t.status]||t.status)}</span>
+        <span class="task-brief">${esc((t.brief||'').replace(/\n/g,' '))}</span>
+        <span class="task-time">${when(t.created_at)}</span>
+      </div>
+      ${(t.result||[]).map(r =>
+        `<a class="dl" href="${r.url}" download>↓ ${esc(r.name)}</a>`).join('')}
+      ${isRetrying(t) ? `<div class="sys-note">处理服务暂时不可用（${esc(t.error)}），
+        你的文件和要求都还在，会自动重试，不用重新提交。</div>` : ''}
+      ${t.status==='done' && t.log ? `<div class="task-log">${esc(tail(t.log))}</div>` : ''}
+      ${t.status==='failed' ? `<div class="task-log">${esc(t.error||'未知错误')}</div>` : ''}
+    </div>`).join('');
+}
+
+// —— 完成提示 ——
+// 页面开着时轮询到完成就弹；关掉再打开，没看过的也会补弹一次。
+
+function seenIds(){ try{ return JSON.parse(localStorage.getItem('tb_seen')||'null'); }catch(e){ return null; } }
+function markSeen(ids){ localStorage.setItem('tb_seen', JSON.stringify(ids)); }
+
+function checkDone(rows){
+  const doneIds = rows.filter(t => t.status === 'done').map(t => t.id);
+  const seen = seenIds();
+  if(seen === null){            // 第一次打开，不要把历史记录全弹出来
+    markSeen(doneIds);
+    return;
+  }
+  const fresh = doneIds.filter(id => !seen.includes(id));
+  if(!fresh.length) return;
+
+  freshIds = fresh;
+  const freshRows = rows.filter(t => fresh.includes(t.id));
+  const names = freshRows.flatMap(t => (t.result||[]).map(r => r.name));
+  // 记住是哪条线完成的，点提示时切过去
+  freshKind = freshRows[0] ? freshRows[0].kind : kind;
+  const where = freshKind === kind ? '' : `（${freshKind === 'ppt' ? 'PPT' : 'Excel'}）`;
+
+  document.getElementById('toast-text').textContent =
+    fresh.length === 1
+      ? `处理好了${where}：${names[0] || '文件已完成'}`
+      : `${fresh.length} 个文件处理好了${where}`;
+  document.getElementById('toast').classList.add('show');
+  // 切到别的标签页也看得到
+  document.title = `(${fresh.length}) ${BASE_TITLE}`;
+  markSeen(doneIds);
+}
+
+function dismissToast(){
+  document.getElementById('toast').classList.remove('show');
+  document.title = BASE_TITLE;
+  if(freshKind && freshKind !== kind){   // 完成的是另一条线，切过去再看
+    switchKind(freshKind);
+    setTimeout(scrollToFresh, 350);
+  }else{
+    scrollToFresh();
+    freshIds = [];
+  }
+}
+
+function scrollToFresh(){
+  const first = document.querySelector('.task.fresh');
+  if(first) first.scrollIntoView({ behavior:'smooth', block:'center' });
+  freshIds = [];
+}
+
+// 只把「处理说明」那段给她看，前面的过程日志她不关心
+function tail(log){
+  const i = log.lastIndexOf('处理说明');
+  return (i >= 0 ? log.slice(i) : log.slice(-1200)).trim();
+}
+
+setInterval(() => { if(document.getElementById('app').style.display !== 'none') refresh(); }, 2500);
+</script>
+</body>
+</html>
