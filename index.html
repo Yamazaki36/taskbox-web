@@ -163,8 +163,8 @@
     <div class="field">
       <label>类型</label>
       <div class="kinds">
-        <div class="kind on" data-kind="ppt">PPT</div>
-        <div class="kind" data-kind="excel">Excel</div>
+        <div class="kind" data-kind="ppt">PPT</div>
+        <div class="kind on" data-kind="excel">Excel</div>
       </div>
     </div>
 
@@ -193,7 +193,7 @@
   </section>
 
   <section class="col-right">
-  <h2 id="list-title">PPT 的记录</h2>
+  <h2 id="list-title">Excel 的记录</h2>
   <div class="card" id="list"><div class="empty">还没有投过件</div></div>
   <div style="text-align:center">
     <span class="more" id="more" onclick="showAll()">看全部历史</span>
@@ -219,7 +219,7 @@ const CONFIG = {
 // 用 let/const 定义在后面会撞上 TDZ，错误被 catch 吞掉，
 // 表现是「列表一直空着，要等下一轮轮询才出来」——很难查。
 let busy = false, lastRefresh = 0;   // 有任务在排队/处理时加快刷新
-let kind = 'ppt', queue = [], showingAll = false;
+let kind = 'excel', queue = [], showingAll = false;
 let freshIds = [], freshKind = null;
 const BASE_TITLE = document.title;
 
