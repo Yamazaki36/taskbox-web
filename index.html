@@ -110,6 +110,14 @@
   button.cont{background:none;border:1px solid var(--line);color:var(--accent);border-radius:7px;
     padding:6px 13px;font-size:13px;margin-top:10px;cursor:pointer;font-family:inherit}
   button.cont:hover{border-color:var(--accent);background:var(--accent-soft)}
+  /* 旧记录的说明收起：点一下展开 */
+  button.fold-t{background:none;border:0;color:var(--mute);font-size:13px;cursor:pointer;
+    padding:6px 0 0;font-family:inherit;display:inline-flex;align-items:center;gap:6px}
+  button.fold-t:hover{color:var(--accent)}
+  button.fold-t::before{content:'';width:6px;height:6px;border-right:1.5px solid currentColor;
+    border-bottom:1.5px solid currentColor;transform:rotate(-45deg);transition:transform .15s}
+  button.fold-t.open::before{transform:rotate(45deg)}
+  .acts{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
   /* 要求完整显示：自动换行，保留她写的换行；长文件名、长编号也能折断 */
   .task-brief{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.6}
   .task-top .st,.task-top .task-time{margin-top:2px}
@@ -262,7 +270,8 @@ const CONFIG = {
 // 这几个必须定在最前面：首次 refresh() 在下面就会被调用，
 // 用 let/const 定义在后面会撞上 TDZ，错误被 catch 吞掉，
 // 表现是「列表一直空着，要等下一轮轮询才出来」——很难查。
-let busy = false, lastRefresh = 0, uploading = false;   // 有任务在排队/处理时加快刷新
+let busy = false, lastRefresh = 0, uploading = false;
+const expanded = new Set();   // 手动展开过的旧记录   // 有任务在排队/处理时加快刷新
 let kind = 'excel', queue = [], showingAll = false;
 let freshIds = [], freshKind = null;
 const BASE_TITLE = document.title;
@@ -428,6 +437,11 @@ function splitAsk(log){
 }
 function questions(log){ return splitAsk(log).items; }
 
+function toggleFold(id){
+  expanded.has(id) ? expanded.delete(id) : expanded.add(id);
+  refresh();
+}
+
 // 点「回复」/「接着改」：切到对应类型，要求框里预先写好编号，光标停在后面
 function replyTo(id, k, n){
   if(k !== kind) switchKind(k);
@@ -472,8 +486,10 @@ async function refresh(){
   // 这种要明说，不能只显示「排队中」让她干等；但也得讲清楚不是她的问题。
   const isRetrying = t => t.status === 'queued' && t.error;
 
-  box.innerHTML = mine.map(t => {
+  box.innerHTML = mine.map((t, idx) => {
     const finished = t.status === 'done' || t.status === 'needs_input';
+    // 最近 3 条说明默认展开，更早的收起（手动展开过的保持展开）
+    const open = idx < 3 || expanded.has(t.id);
     const sp = finished ? splitAsk(tail(t.log || '')) : { items: [], rest: '' };
     const qs = sp.items;
     return `
@@ -489,13 +505,17 @@ async function refresh(){
         `<a class="dl" href="${r.url}" download>↓ ${esc(r.name)}</a>`).join('')}
       ${isRetrying(t) ? `<div class="sys-note">处理服务暂时不可用（${esc(t.error)}），
         你的文件和要求都还在，会自动重试，不用重新提交。</div>` : ''}
-      ${finished && sp.rest ? `<div class="task-log">${esc(sp.rest)}</div>` : ''}
+      ${finished && sp.rest && open ? `<div class="task-log">${esc(sp.rest)}</div>` : ''}
       ${t.status==='failed' ? `<div class="task-log">${esc(t.error||'未知错误')}</div>` : ''}
-      ${qs.length ? `<div class="ask-box"><div class="ask-t">需要你确认（${qs.length}）</div>
+      ${qs.length && open ? `<div class="ask-box"><div class="ask-t">需要你确认（${qs.length}）</div>
         <ol>${qs.map(q => `<li>${esc(q)}</li>`).join('')}</ol>
-        <button class="reply" onclick="replyTo(${t.id},'${t.kind}',${qs.length})">回复</button></div>`
-        : finished ? `<button class="cont" onclick="replyTo(${t.id},'${t.kind}',${t.status==='needs_input' ? 1 : 0})">${
-            t.status==='needs_input' ? '补充' : '接着改'}</button>` : ''}
+        <button class="reply" onclick="replyTo(${t.id},'${t.kind}',${qs.length})">回复</button></div>` : ''}
+      ${finished && !(qs.length && open) ? `<div class="acts">
+        <button class="cont" onclick="replyTo(${t.id},'${t.kind}',${qs.length || (t.status==='needs_input' ? 1 : 0)})">${
+          qs.length ? '回复' : t.status==='needs_input' ? '补充' : '接着改'}</button>
+        ${idx >= 3 && (sp.rest || qs.length) ? `<button class="fold-t" onclick="toggleFold(${t.id})">展开说明</button>` : ''}
+      </div>` : ''}
+      ${idx >= 3 && open && (sp.rest || qs.length) ? `<button class="fold-t open" onclick="toggleFold(${t.id})">收起说明</button>` : ''}
     </div>`; }).join('');
 }
 
