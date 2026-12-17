@@ -97,7 +97,8 @@
   .more:hover{color:var(--accent)}
   /* 处理完成的提示：固定在底部，点一下消失 */
   #toast{
-    position:fixed;left:50%;bottom:28px;transform:translate(-50%,120%);
+    /* 藏的时候要整个推出屏幕：只推 120% 自身高度不够，底部会露出一截黑条 */
+    position:fixed;left:50%;bottom:28px;transform:translate(-50%,calc(100% + 60px));
     background:var(--ink);color:#fff;padding:14px 20px;border-radius:11px;
     font-size:14.5px;box-shadow:0 8px 28px rgba(0,0,0,.22);cursor:pointer;
     transition:transform .32s cubic-bezier(.2,.8,.3,1);z-index:50;
@@ -113,6 +114,16 @@
     justify-content:center;z-index:9;padding:20px}
   #gate .card{max-width:320px;width:100%;margin:0;text-align:center}
   @media(max-width:520px){header{padding:30px 0 20px}.card{padding:19px}}
+  /* 电脑上分两栏：左边投件，右边处理记录。手机上照旧上下排 */
+  .col-left h2{margin-top:0}
+  @media(min-width:960px){
+    .wrap{max-width:1180px}
+    .cols{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:28px;align-items:start}
+    .col-right h2{margin-top:0}
+    .task-log{max-height:420px}
+  }
+  /* 屏幕够高时左栏固定，右边记录再长也不用滚回去找提交按钮 */
+  @media(min-width:960px) and (min-height:820px){.col-left{position:sticky;top:20px}}
 </style>
 </head>
 <body>
@@ -133,6 +144,9 @@
     <p class="sub">传文件、写要求，提交后就可以关掉。处理完这里会出现下载链接。</p>
   </header>
 
+  <div class="cols">
+  <section class="col-left">
+  <h2>提交新任务</h2>
   <div class="msg" id="msg"></div>
 
   <div class="card">
@@ -166,11 +180,15 @@
     <button class="go" id="submit" onclick="submit()">提交</button>
     <p class="tip">提交后会排队处理。处理需要几分钟到几小时，取决于文件大小和当前排队情况。</p>
   </div>
+  </section>
 
+  <section class="col-right">
   <h2 id="list-title">PPT 的记录</h2>
   <div class="card" id="list"><div class="empty">还没有投过件</div></div>
   <div style="text-align:center">
     <span class="more" id="more" onclick="showAll()">看全部历史</span>
+  </div>
+  </section>
   </div>
 </div>
 
