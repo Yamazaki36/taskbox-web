@@ -105,7 +105,7 @@
   .task-log{
     font-size:13px;color:var(--mute);background:#f5f9fd;padding:11px 13px;
     border-radius:8px;margin-top:9px;white-space:pre-wrap;line-height:1.6;
-    max-height:220px;overflow:auto;
+    overflow-wrap:anywhere;
   }
   .dl{display:inline-block;margin:8px 8px 0 0;padding:7px 13px;background:var(--accent-soft);
     color:var(--accent);border-radius:7px;text-decoration:none;font-size:13px;font-weight:600}
@@ -147,7 +147,6 @@
     .wrap{max-width:1180px}
     .cols{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:28px;align-items:start}
     .col-right h2{margin-top:0}
-    .task-log{max-height:420px}
   }
   /* 大显示器：页面跟着屏幕变宽、字稍大。笔记本（1500 以下）保持上面的样子不动 */
   @media(min-width:1500px){
@@ -156,14 +155,14 @@
     .cols{grid-template-columns:minmax(0,500px) minmax(0,1fr);gap:36px}
     h1{font-size:28px}
     textarea{min-height:170px}
-    .task-log{max-height:560px;font-size:14px}
+    .task-log{font-size:14px}
     .task-brief{font-size:15px}
   }
   @media(min-width:2100px){
     body{font-size:17px}
     .wrap{max-width:1960px}
     .cols{grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:44px}
-    .task-log{max-height:700px;font-size:15px}
+    .task-log{font-size:15px}
   }
   /* 屏幕够高时左栏固定，右边记录再长也不用滚回去找提交按钮 */
   @media(min-width:960px) and (min-height:820px){.col-left{position:sticky;top:20px}}
@@ -497,7 +496,7 @@ function scrollToFresh(){
 // 只把「处理说明」那段给她看，前面的过程日志她不关心
 function tail(log){
   const i = log.lastIndexOf('处理说明');
-  return (i >= 0 ? log.slice(i) : log.slice(-1200)).trim();
+  return (i >= 0 ? log.slice(i) : log).trim();
 }
 
 // 每 5 秒看一眼：有任务在排队/处理中就刷新，否则 30 秒刷新一次
