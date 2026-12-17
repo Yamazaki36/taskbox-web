@@ -132,6 +132,22 @@
     .col-right h2{margin-top:0}
     .task-log{max-height:420px}
   }
+  /* 大显示器：页面跟着屏幕变宽、字稍大。笔记本（1500 以下）保持上面的样子不动 */
+  @media(min-width:1500px){
+    body{font-size:16px}
+    .wrap{max-width:min(1640px,90vw)}
+    .cols{grid-template-columns:minmax(0,500px) minmax(0,1fr);gap:36px}
+    h1{font-size:28px}
+    textarea{min-height:170px}
+    .task-log{max-height:560px;font-size:14px}
+    .task-brief{font-size:15px}
+  }
+  @media(min-width:2100px){
+    body{font-size:17px}
+    .wrap{max-width:1960px}
+    .cols{grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:44px}
+    .task-log{max-height:700px;font-size:15px}
+  }
   /* 屏幕够高时左栏固定，右边记录再长也不用滚回去找提交按钮 */
   @media(min-width:960px) and (min-height:820px){.col-left{position:sticky;top:20px}}
 </style>
