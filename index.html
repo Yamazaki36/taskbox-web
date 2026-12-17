@@ -82,6 +82,7 @@
   .st.running,.st.review{background:#fdf3ec;color:var(--warn)}
   .st.done{background:#eef6f0;color:var(--ok)}
   .st.failed{background:#fcefec;color:var(--err)}
+  .st.needs_input{background:#eef3fa;color:#3f6ea8}
   .task-brief{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
   .task-time{color:var(--mute);font-size:12px;flex-shrink:0}
   .task-log{
@@ -217,6 +218,7 @@ const CONFIG = {
 // 这几个必须定在最前面：首次 refresh() 在下面就会被调用，
 // 用 let/const 定义在后面会撞上 TDZ，错误被 catch 吞掉，
 // 表现是「列表一直空着，要等下一轮轮询才出来」——很难查。
+let busy = false, lastRefresh = 0;   // 有任务在排队/处理时加快刷新
 let kind = 'ppt', queue = [], showingAll = false;
 let freshIds = [], freshKind = null;
 const BASE_TITLE = document.title;
@@ -365,9 +367,12 @@ function showAll(){ showingAll = true; document.getElementById('more').style.dis
 
 async function refresh(){
   let rows;
+  lastRefresh = Date.now();
   try{
     rows = (await api('list', showingAll ? { all: true } : {})).tasks;
   }catch(e){ return; }
+  // 有任务在排队或处理中，就每 5 秒刷新一次，状态变化（开始处理、处理好）马上看得到
+  busy = (rows || []).some(t => ['queued','running','review'].includes(t.status));
   const box = document.getElementById('list');
   // 完成提示要跨类型都弹——她正在看 PPT 时，Excel 跑完了也该知道
   checkDone(rows || []);
@@ -396,6 +401,7 @@ async function refresh(){
       ${isRetrying(t) ? `<div class="sys-note">处理服务暂时不可用（${esc(t.error)}），
         你的文件和要求都还在，会自动重试，不用重新提交。</div>` : ''}
       ${t.status==='done' && t.log ? `<div class="task-log">${esc(tail(t.log))}</div>` : ''}
+      ${t.status==='needs_input' && t.log ? `<div class="task-log">${esc(tail(t.log))}</div>` : ''}
       ${t.status==='failed' ? `<div class="task-log">${esc(t.error||'未知错误')}</div>` : ''}
     </div>`).join('');
 }
@@ -407,7 +413,8 @@ function seenIds(){ try{ return JSON.parse(localStorage.getItem('tb_seen')||'nul
 function markSeen(ids){ localStorage.setItem('tb_seen', JSON.stringify(ids)); }
 
 function checkDone(rows){
-  const doneIds = rows.filter(t => t.status === 'done').map(t => t.id);
+  // 有结果就提示：处理好了(done)，或者它回复了、需要补充信息(needs_input)
+  const doneIds = rows.filter(t => t.status === 'done' || t.status === 'needs_input').map(t => t.id);
   const seen = seenIds();
   if(seen === null){            // 第一次打开，不要把历史记录全弹出来
     markSeen(doneIds);
@@ -423,10 +430,13 @@ function checkDone(rows){
   freshKind = freshRows[0] ? freshRows[0].kind : kind;
   const where = freshKind === kind ? '' : `（${freshKind === 'ppt' ? 'PPT' : 'Excel'}）`;
 
+  const onlyReply = freshRows.every(t => t.status === 'needs_input');
   document.getElementById('toast-text').textContent =
-    fresh.length === 1
-      ? `处理好了${where}：${names[0] || '文件已完成'}`
-      : `${fresh.length} 个文件处理好了${where}`;
+    onlyReply
+      ? `有回复了${where}：需要你补充一些信息`
+      : fresh.length === 1
+        ? `处理好了${where}：${names[0] || '文件已完成'}`
+        : `${fresh.length} 个任务有结果了${where}`;
   document.getElementById('toast').classList.add('show');
   // 切到别的标签页也看得到
   document.title = `(${fresh.length}) ${BASE_TITLE}`;
@@ -457,7 +467,11 @@ function tail(log){
   return (i >= 0 ? log.slice(i) : log.slice(-1200)).trim();
 }
 
-setInterval(() => { if(document.getElementById('app').style.display !== 'none') refresh(); }, 30000);
+// 每 5 秒看一眼：有任务在排队/处理中就刷新，否则 30 秒刷新一次
+setInterval(() => {
+  if(document.getElementById('app').style.display === 'none') return;
+  if(Date.now() - lastRefresh >= (busy ? 5000 : 30000)) refresh();
+}, 5000);
 </script>
 </body>
 </html>
