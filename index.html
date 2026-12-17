@@ -100,7 +100,13 @@
   .st.needs_input,.st.ask{background:var(--gold-soft);color:var(--gold-ink)}
   /* Claude 提的问题：单独黄框列出，带「回复」按钮 */
   .ask-box{margin-top:10px;border:1.5px solid var(--gold);background:#fffbeb;border-radius:10px;
-    padding:12px 15px;font-size:14px;line-height:1.65}
+    padding:12px 15px;font-size:14px;line-height:1.65;position:relative}
+  .ask-x{position:absolute;top:6px;right:9px;background:none;border:0;color:var(--gold-ink);
+    font-size:18px;line-height:1;cursor:pointer;opacity:.55;padding:4px}
+  .ask-x:hover{opacity:1}
+  .st.ask .x{background:none;border:0;padding:0 0 0 6px;color:inherit;cursor:pointer;
+    font-size:12px;font-weight:600;opacity:.6;font-family:inherit}
+  .st.ask .x:hover{opacity:1}
   .ask-box .ask-t{color:var(--gold-ink);font-weight:600;font-size:13px}
   .ask-box ol{margin:7px 0 11px;padding-left:20px}
   .ask-box li{margin:3px 0;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -271,7 +277,10 @@ const CONFIG = {
 // 用 let/const 定义在后面会撞上 TDZ，错误被 catch 吞掉，
 // 表现是「列表一直空着，要等下一轮轮询才出来」——很难查。
 let busy = false, lastRefresh = 0, uploading = false;
-const expanded = new Set();   // 手动展开过的旧记录   // 有任务在排队/处理时加快刷新
+const expanded = new Set();   // 手动展开过的旧记录
+// 点过 × 或已经回复过的「待确认」：不再高亮。只记在这个浏览器里
+const dismissed = new Set((() => { try{ return JSON.parse(localStorage.getItem('tb_dismissed') || '[]'); }catch(e){ return []; } })());
+function saveDismissed(){ try{ localStorage.setItem('tb_dismissed', JSON.stringify([...dismissed])); }catch(e){} }   // 有任务在排队/处理时加快刷新
 let kind = 'excel', queue = [], showingAll = false;
 let freshIds = [], freshKind = null;
 const BASE_TITLE = document.title;
@@ -402,6 +411,9 @@ async function submit(){
       submitter: document.getElementById('who').value.trim() || null,
     });
 
+    // 回复过的那条，「待确认」就不再高亮
+    const rm = brief.match(/^\s*回复\s*#(\d+)/);
+    if(rm){ dismissed.add(Number(rm[1])); saveDismissed(); }
     note('已提交，正在排队处理。处理好后，记录里会出现下载链接。', 'ok');
     queue = []; render();
     document.getElementById('brief').value = '';
@@ -436,6 +448,11 @@ function splitAsk(log){
   return { items: items.length ? items : [body], rest: (log.slice(0, start) + after).trim() };
 }
 function questions(log){ return splitAsk(log).items; }
+
+function dismissAsk(id){
+  dismissed.add(id); saveDismissed();
+  refresh();
+}
 
 function toggleFold(id){
   expanded.has(id) ? expanded.delete(id) : expanded.add(id);
@@ -492,12 +509,13 @@ async function refresh(){
     const open = idx < 3 || expanded.has(t.id);
     const sp = finished ? splitAsk(tail(t.log || '')) : { items: [], rest: '' };
     const qs = sp.items;
+    const hl = qs.length > 0 && !dismissed.has(t.id);   // 还要高亮提醒的问题
     return `
     <div class="task${freshIds.includes(t.id) ? ' fresh' : ''}">
       <div class="task-top">
         <span class="st ${isRetrying(t) ? 'retrying' : t.status}">${
           isRetrying(t) ? '等待重试' : (label[t.status]||t.status)}</span>
-        ${qs.length ? `<span class="st ask">待确认 ${qs.length}</span>` : ''}
+        ${hl ? `<span class="st ask">待确认 ${qs.length}<button class="x" title="不再提醒" onclick="dismissAsk(${t.id})">×</button></span>` : ''}
         <span class="task-brief">${esc((t.brief||'').trim())}</span>
         <span class="task-time">${when(t.created_at)}</span>
       </div>
@@ -505,14 +523,14 @@ async function refresh(){
         `<a class="dl" href="${r.url}" download>↓ ${esc(r.name)}</a>`).join('')}
       ${isRetrying(t) ? `<div class="sys-note">处理服务暂时不可用（${esc(t.error)}），
         你的文件和要求都还在，会自动重试，不用重新提交。</div>` : ''}
-      ${finished && sp.rest && open ? `<div class="task-log">${esc(sp.rest)}</div>` : ''}
+      ${finished && open && (hl ? sp.rest : tail(t.log || '')) ? `<div class="task-log">${esc(hl ? sp.rest : tail(t.log || ''))}</div>` : ''}
       ${t.status==='failed' ? `<div class="task-log">${esc(t.error||'未知错误')}</div>` : ''}
-      ${qs.length && open ? `<div class="ask-box"><div class="ask-t">需要你确认（${qs.length}）</div>
+      ${hl && open ? `<div class="ask-box"><button class="ask-x" title="不再提醒" onclick="dismissAsk(${t.id})">×</button><div class="ask-t">需要你确认（${qs.length}）</div>
         <ol>${qs.map(q => `<li>${esc(q)}</li>`).join('')}</ol>
         <button class="reply" onclick="replyTo(${t.id},'${t.kind}',${qs.length})">回复</button></div>` : ''}
-      ${finished && !(qs.length && open) ? `<div class="acts">
-        <button class="cont" onclick="replyTo(${t.id},'${t.kind}',${qs.length || (t.status==='needs_input' ? 1 : 0)})">${
-          qs.length ? '回复' : t.status==='needs_input' ? '补充' : '接着改'}</button>
+      ${finished && !(hl && open) ? `<div class="acts">
+        <button class="cont" onclick="replyTo(${t.id},'${t.kind}',${hl ? qs.length : 0})">${
+          hl ? '回复' : t.status==='needs_input' && !qs.length ? '补充' : '接着改'}</button>
         ${idx >= 3 && (sp.rest || qs.length) ? `<button class="fold-t" onclick="toggleFold(${t.id})">展开说明</button>` : ''}
       </div>` : ''}
       ${idx >= 3 && open && (sp.rest || qs.length) ? `<button class="fold-t open" onclick="toggleFold(${t.id})">收起说明</button>` : ''}
@@ -544,7 +562,7 @@ function checkDone(rows){
   const where = freshKind === kind ? '' : `（${freshKind === 'ppt' ? 'PPT' : 'Excel'}）`;
 
   const onlyReply = freshRows.every(t => t.status === 'needs_input');
-  const asks = freshRows.reduce((n, t) => n + questions(t.log).length, 0);
+  const asks = freshRows.reduce((n, t) => n + (dismissed.has(t.id) ? 0 : questions(t.log).length), 0);
   document.getElementById('toast-text').textContent =
     onlyReply
       ? `有回复了${where}：需要你补充一些信息`
