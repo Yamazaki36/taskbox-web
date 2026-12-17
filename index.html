@@ -79,7 +79,7 @@
   .st.retrying{background:#fdf3ec;color:var(--warn)}
   .sys-note{font-size:13px;color:var(--warn);background:#fdf3ec;
     padding:10px 13px;border-radius:8px;margin-top:9px;line-height:1.6}
-  .st.running{background:#fdf3ec;color:var(--warn)}
+  .st.running,.st.review{background:#fdf3ec;color:var(--warn)}
   .st.done{background:#eef6f0;color:var(--ok)}
   .st.failed{background:#fcefec;color:var(--err)}
   .task-brief{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
@@ -133,7 +133,6 @@
     <p class="sub">传文件、写要求，提交后就可以关掉。处理完这里会出现下载链接。</p>
   </header>
 
-  <div class="msg show ok" style="background:#fdf3ec;color:#b4762a">排版预览，假数据。切 PPT / Excel 看各自记录；等几秒会演示完成提示。</div>
   <div class="msg" id="msg"></div>
 
   <div class="card">
@@ -156,7 +155,7 @@
 
     <div class="field">
       <label>要改什么</label>
-      <textarea id="brief" placeholder="越具体越好。例如：&#10;1. 把所有编号后面的规格标成红色&#10;2. 第 12 页之后的图统一压到 1200px&#10;3. 空着的栏位保持空着，不要填默认值&#10;&#10;拿不准的地方写清楚，处理完会告诉你哪些做了、哪些没做。">第 3 页那张图再压一次，上次那版还是太糊</textarea>
+      <textarea id="brief" placeholder="越具体越好。例如：&#10;1. 把所有编号后面的规格标成红色&#10;2. 第 12 页之后的图统一压到 1200px&#10;3. 空着的栏位保持空着，不要填默认值&#10;&#10;拿不准的地方写清楚，处理完会告诉你哪些做了、哪些没做。"></textarea>
     </div>
 
     <div class="field">
@@ -180,37 +179,17 @@
 </div>
 
 <script>
-// ===== 周一填这里 =====
+// ===== 后端地址 =====
 // 用独立的 Supabase 项目，不要跟需求台账共用。
 // 这里只有一个函数地址——没有密钥，也没有邀请码，它们都在服务端。
 const CONFIG = {
-  apiUrl: 'https://<新项目>.supabase.co/functions/v1/taskbox-api',
+  apiUrl: 'https://bhdpqdyepxzngfhcqpko.supabase.co/functions/v1/taskbox-api',
 };
 // =====================
 
 // 这几个必须定在最前面：首次 refresh() 在下面就会被调用，
 // 用 let/const 定义在后面会撞上 TDZ，错误被 catch 吞掉，
 // 表现是「列表一直空着，要等下一轮轮询才出来」——很难查。
-// —— 排版预览用的假后端，正式版这里是真实请求 ——
-// 演示内容一律中性：不要出现真实客户名、订单号、文件名或业务规则，
-// 这个页面是公开的，泄露的会是投件人公司的东西。
-let ROUND = 0;
-const DONE_TASK = {id:5,status:'done',kind:'excel',brief:'补齐单价和交期，缺数据的标黄',
-  created_at:new Date().toISOString(),
-  result:[{name:'报价表_已补齐.xlsx',url:'#'}],
-  log:'处理说明\n\n改了什么：\n1. 补齐 318 行的单价和交期\n2. 需要确认的 42 行标黄\n\n什么没做：\n- 有 6 行在对照表里查不到，留空没填\n\n需要确认：\n- 那 6 行要不要按最接近的值估一个？'};
-const BASE_ROWS = [
- {id:4,status:'done',kind:'ppt',brief:'第 3 页那张图再压一次，上次那版还是太糊',created_at:new Date().toISOString(),
-  result:[{name:'产品方案_v2.pptx',url:'#'}],
-  log:'处理说明\n\n改了什么：\n1. 在上次产物基础上，把第 3 页那张图重新压到 1600px\n\n什么没做：\n- 其余页面未动\n\n（这次没有重传文件，用的是上个任务的产物）'},
- {id:3,status:'queued',kind:'ppt',brief:'把色卡挪到每页左上角',created_at:new Date(Date.now()-600e3).toISOString(),
-  result:[],error:'服务忙或网络不稳'},
- {id:2,status:'done',kind:'excel',brief:'出对外版，去掉成本相关的两列',created_at:new Date(Date.now()-864e5).toISOString(),
-  result:[{name:'明细表_对外版.xlsx',url:'#'}],
-  log:'处理说明\n\n改了什么：\n1. 删除成本相关的两列\n2. 其余列和格式未动'},
- {id:1,status:'failed',kind:'excel',brief:'标签模板自动填充',created_at:new Date(Date.now()-1728e5).toISOString(),result:[],
-  error:'模板里有一栏在源文件中有两种写法，不确定该统一成哪种，没敢猜。'},
-];
 let kind = 'ppt', queue = [], showingAll = false;
 let freshIds = [], freshKind = null;
 const BASE_TITLE = document.title;
@@ -235,7 +214,7 @@ async function enter(){
 }
 document.getElementById('code').addEventListener('keydown', e => { if(e.key==='Enter') enter(); });
 // 之前进过的直接放行，码仍会在每次请求时由服务端校验
-if(true){
+if(localStorage.getItem('tb_code')){
   document.getElementById('gate').style.display='none';
   document.getElementById('app').style.display='';
   refresh();
@@ -287,10 +266,17 @@ function note(text, cls){
   if(cls==='ok') setTimeout(()=>m.classList.remove('show'), 6000);
 }
 
+// 所有读写都走 Edge Function。数据表对匿名完全关闭，邀请码在服务端校验，
+// 所以这个页面里没有任何密钥，看源码也拿不到东西。
 async function api(action, payload={}){
-  if(action !== 'list') throw new Error('这是排版预览，提交不会真的生效');
-  ROUND++;
-  return { tasks: ROUND >= 3 ? [DONE_TASK, ...BASE_ROWS] : BASE_ROWS };
+  const r = await fetch(CONFIG.apiUrl, {
+    method: 'POST',
+    headers: { 'Content-Type':'application/json' },
+    body: JSON.stringify({ action, code: localStorage.getItem('tb_code'), ...payload }),
+  });
+  const data = await r.json().catch(() => ({ error: '服务没有响应' }));
+  if(!r.ok) throw new Error(data.error || ('请求失败 ' + r.status));
+  return data;
 }
 
 function upload(file, url, onProgress){
@@ -364,7 +350,7 @@ async function refresh(){
     box.innerHTML = `<div class="empty">${kind === 'ppt' ? 'PPT' : 'Excel'} 还没有投过件</div>`;
     return;
   }
-  const label = { queued:'排队中', running:'处理中', done:'已完成',
+  const label = { queued:'排队中', running:'处理中', review:'处理中', done:'已完成',
                   failed:'出错了', needs_input:'待补充' };
   // 排队中但带着错误信息 = 处理服务那边出了问题，正在自动重试。
   // 这种要明说，不能只显示「排队中」让她干等；但也得讲清楚不是她的问题。
@@ -444,7 +430,7 @@ function tail(log){
   return (i >= 0 ? log.slice(i) : log.slice(-1200)).trim();
 }
 
-setInterval(() => { if(document.getElementById('app').style.display !== 'none') refresh(); }, 2500);
+setInterval(() => { if(document.getElementById('app').style.display !== 'none') refresh(); }, 30000);
 </script>
 </body>
 </html>
