@@ -109,6 +109,15 @@
   #toast .x{opacity:.5;font-size:17px;flex-shrink:0;margin-left:3px}
   .task.fresh{animation:flash 2.4s ease-out}
   @keyframes flash{0%,22%{background:var(--accent-soft)}100%{background:transparent}}
+  /* 可选项默认收起，点开再填 */
+  details.opt summary{font-size:13px;color:var(--mute);cursor:pointer;list-style:none;
+    display:inline-flex;align-items:center;gap:6px;letter-spacing:.3px;user-select:none}
+  details.opt summary::-webkit-details-marker{display:none}
+  details.opt summary::before{content:'';width:6px;height:6px;border-right:1.5px solid currentColor;
+    border-bottom:1.5px solid currentColor;transform:rotate(-45deg);transition:transform .15s}
+  details.opt[open] summary::before{transform:rotate(45deg)}
+  details.opt summary:hover{color:var(--accent)}
+  details.opt input{margin-top:10px}
   .tip{font-size:12px;color:var(--mute);margin-top:7px;line-height:1.5}
   #gate{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;
     justify-content:center;z-index:9;padding:20px}
@@ -141,7 +150,7 @@
 <div class="wrap" id="app" style="display:none">
   <header>
     <h1>投件箱</h1>
-    <p class="sub">传文件、写要求，提交后就可以关掉。处理完这里会出现下载链接。</p>
+    <p class="sub">传文件、写要求。处理好后，在记录里下载。</p>
   </header>
 
   <div class="cols">
@@ -172,10 +181,10 @@
       <textarea id="brief" placeholder="越具体越好。例如：&#10;1. 把所有编号后面的规格标成红色&#10;2. 第 12 页之后的图统一压到 1200px&#10;3. 空着的栏位保持空着，不要填默认值&#10;&#10;拿不准的地方写清楚，处理完会告诉你哪些做了、哪些没做。"></textarea>
     </div>
 
-    <div class="field">
-      <label>你是谁（可选）</label>
+    <details class="field opt">
+      <summary>填写投件人（可选）</summary>
       <input type="text" id="who" placeholder="方便区分是谁传的" autocomplete="off">
-    </div>
+    </details>
 
     <button class="go" id="submit" onclick="submit()">提交</button>
     <p class="tip">提交后会排队处理。处理需要几分钟到几小时，取决于文件大小和当前排队情况。</p>
@@ -334,7 +343,7 @@ async function submit(){
       submitter: document.getElementById('who').value.trim() || null,
     });
 
-    note('提交成功，可以关掉页面了。处理完这里会出现下载链接。', 'ok');
+    note('已提交，正在排队处理。处理好后，记录里会出现下载链接。', 'ok');
     queue = []; render();
     document.getElementById('brief').value = '';
     refresh();
