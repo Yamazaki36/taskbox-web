@@ -7,6 +7,7 @@
 <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
 <meta name="referrer" content="no-referrer">
 <title>投件箱</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"%3E %3Cellipse cx="18" cy="40" rx="5" ry="10" fill="#1f3b6b" transform="rotate(25 18 40)"/%3E %3Cellipse cx="46" cy="40" rx="5" ry="10" fill="#1f3b6b" transform="rotate(-25 46 40)"/%3E %3Cellipse cx="32" cy="42" rx="16" ry="17" fill="#a8d4f2"/%3E %3Cellipse cx="32" cy="46" rx="10" ry="11" fill="#f4faff"/%3E %3Ccircle cx="32" cy="24" r="16" fill="#1f3b6b"/%3E %3Cellipse cx="32" cy="28" rx="11.5" ry="9.5" fill="#fff"/%3E %3Ccircle cx="27.5" cy="26.5" r="2.3" fill="#1f3b6b"/%3E%3Ccircle cx="28.3" cy="25.7" r=".8" fill="#fff"/%3E %3Ccircle cx="36.5" cy="26.5" r="2.3" fill="#1f3b6b"/%3E%3Ccircle cx="37.3" cy="25.7" r=".8" fill="#fff"/%3E %3Cellipse cx="32" cy="32" rx="4.2" ry="2.6" fill="#f2b632"/%3E %3Cellipse cx="25.5" cy="59" rx="4.5" ry="2.2" fill="#f2b632"/%3E %3Cellipse cx="38.5" cy="59" rx="4.5" ry="2.2" fill="#f2b632"/%3E %3C/svg%3E">
 <style>
   :root{
     /* 波加曼配色：深海军蓝（头）、冰蓝（肚子）、白、黄（嘴和脚）点缀 */
@@ -26,7 +27,11 @@
   header{padding:44px 0 28px}
   h1{margin:0 0 6px;font-size:25px;font-weight:600;letter-spacing:.5px}
   .sub{color:var(--mute);font-size:14px}
-  header h1::after{content:'';display:block;width:44px;height:4px;border-radius:2px;margin-top:10px;
+  .brand{display:flex;align-items:center;gap:10px}
+  #gate .brand{justify-content:center}
+  .brand .logo{width:1.45em;height:1.45em;flex-shrink:0}
+  /* 标题下一小段渐变：海军蓝 → 冰蓝，末端一点黄 */
+  header .sub::before{content:'';display:block;width:44px;height:4px;border-radius:2px;margin:4px 0 10px;
     background:linear-gradient(90deg,var(--navy) 0 45%,var(--ice) 45% 82%,var(--gold) 82%)}
   .card{
     background:var(--card);border:1px solid var(--line);border-radius:14px;
@@ -162,7 +167,7 @@
 
 <div id="gate">
   <div class="card">
-    <h1 style="font-size:20px">投件箱</h1>
+    <h1 style="font-size:20px" class="brand"><svg class="logo" aria-hidden="true" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"> <ellipse cx="18" cy="40" rx="5" ry="10" fill="#1f3b6b" transform="rotate(25 18 40)"/> <ellipse cx="46" cy="40" rx="5" ry="10" fill="#1f3b6b" transform="rotate(-25 46 40)"/> <ellipse cx="32" cy="42" rx="16" ry="17" fill="#a8d4f2"/> <ellipse cx="32" cy="46" rx="10" ry="11" fill="#f4faff"/> <circle cx="32" cy="24" r="16" fill="#1f3b6b"/> <ellipse cx="32" cy="28" rx="11.5" ry="9.5" fill="#fff"/> <circle cx="27.5" cy="26.5" r="2.3" fill="#1f3b6b"/><circle cx="28.3" cy="25.7" r=".8" fill="#fff"/> <circle cx="36.5" cy="26.5" r="2.3" fill="#1f3b6b"/><circle cx="37.3" cy="25.7" r=".8" fill="#fff"/> <ellipse cx="32" cy="32" rx="4.2" ry="2.6" fill="#f2b632"/> <ellipse cx="25.5" cy="59" rx="4.5" ry="2.2" fill="#f2b632"/> <ellipse cx="38.5" cy="59" rx="4.5" ry="2.2" fill="#f2b632"/> </svg>投件箱</h1>
     <p class="sub" style="margin:8px 0 18px">请输入邀请码</p>
     <input type="text" id="code" placeholder="邀请码" autocomplete="off">
     <button class="go" style="margin-top:12px" onclick="enter()">进入</button>
@@ -172,7 +177,7 @@
 
 <div class="wrap" id="app" style="display:none">
   <header>
-    <h1>投件箱</h1>
+    <h1 class="brand"><svg class="logo" aria-hidden="true" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"> <ellipse cx="18" cy="40" rx="5" ry="10" fill="#1f3b6b" transform="rotate(25 18 40)"/> <ellipse cx="46" cy="40" rx="5" ry="10" fill="#1f3b6b" transform="rotate(-25 46 40)"/> <ellipse cx="32" cy="42" rx="16" ry="17" fill="#a8d4f2"/> <ellipse cx="32" cy="46" rx="10" ry="11" fill="#f4faff"/> <circle cx="32" cy="24" r="16" fill="#1f3b6b"/> <ellipse cx="32" cy="28" rx="11.5" ry="9.5" fill="#fff"/> <circle cx="27.5" cy="26.5" r="2.3" fill="#1f3b6b"/><circle cx="28.3" cy="25.7" r=".8" fill="#fff"/> <circle cx="36.5" cy="26.5" r="2.3" fill="#1f3b6b"/><circle cx="37.3" cy="25.7" r=".8" fill="#fff"/> <ellipse cx="32" cy="32" rx="4.2" ry="2.6" fill="#f2b632"/> <ellipse cx="25.5" cy="59" rx="4.5" ry="2.2" fill="#f2b632"/> <ellipse cx="38.5" cy="59" rx="4.5" ry="2.2" fill="#f2b632"/> </svg>投件箱</h1>
     <p class="sub">传文件、写要求。处理好后，在记录里下载。</p>
   </header>
 
