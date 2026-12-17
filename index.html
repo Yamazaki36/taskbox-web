@@ -97,7 +97,19 @@
   .st.running,.st.review{background:var(--accent-soft);color:var(--accent)}
   .st.done{background:#eef6f0;color:var(--ok)}
   .st.failed{background:#fcefec;color:var(--err)}
-  .st.needs_input{background:var(--gold-soft);color:var(--gold-ink)}
+  .st.needs_input,.st.ask{background:var(--gold-soft);color:var(--gold-ink)}
+  /* Claude 提的问题：单独黄框列出，带「回复」按钮 */
+  .ask-box{margin-top:10px;border:1.5px solid var(--gold);background:#fffbeb;border-radius:10px;
+    padding:12px 15px;font-size:14px;line-height:1.65}
+  .ask-box .ask-t{color:var(--gold-ink);font-weight:600;font-size:13px}
+  .ask-box ol{margin:7px 0 11px;padding-left:20px}
+  .ask-box li{margin:3px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+  button.reply{background:var(--accent);color:#fff;border:0;border-radius:7px;padding:7px 15px;
+    font-weight:600;cursor:pointer;font-family:inherit;font-size:13px}
+  button.reply:hover{background:var(--navy)}
+  button.cont{background:none;border:1px solid var(--line);color:var(--accent);border-radius:7px;
+    padding:6px 13px;font-size:13px;margin-top:10px;cursor:pointer;font-family:inherit}
+  button.cont:hover{border-color:var(--accent);background:var(--accent-soft)}
   /* 要求完整显示：自动换行，保留她写的换行；长文件名、长编号也能折断 */
   .task-brief{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.6}
   .task-top .st,.task-top .task-time{margin-top:2px}
@@ -250,7 +262,7 @@ const CONFIG = {
 // 这几个必须定在最前面：首次 refresh() 在下面就会被调用，
 // 用 let/const 定义在后面会撞上 TDZ，错误被 catch 吞掉，
 // 表现是「列表一直空着，要等下一轮轮询才出来」——很难查。
-let busy = false, lastRefresh = 0;   // 有任务在排队/处理时加快刷新
+let busy = false, lastRefresh = 0, uploading = false;   // 有任务在排队/处理时加快刷新
 let kind = 'excel', queue = [], showingAll = false;
 let freshIds = [], freshKind = null;
 const BASE_TITLE = document.title;
@@ -367,7 +379,11 @@ async function submit(){
       const bar = document.querySelectorAll('.file')[i].querySelector('.bar');
       bar.style.display = 'block';
       const { url, key } = await api('presign', { name: f.name, type: f.type });
-      await upload(f, url, p => bar.querySelector('i').style.width = (p*100)+'%');
+      uploading = true;
+      await upload(f, url, p => {
+        bar.querySelector('i').style.width = (p*100)+'%';
+        btn.textContent = `上传中 ${Math.round((i + p) / queue.length * 100)}%，请勿关闭页面`;
+      });
       files.push({ name: f.name, key, size: f.size });
     }
 
@@ -384,8 +400,44 @@ async function submit(){
   }catch(e){
     note('出错了：' + e.message, 'err');
   }finally{
+    uploading = false;
     btn.disabled = false; btn.textContent = '提交';
   }
+}
+
+// 上传中关页面会让文件传不完：让浏览器弹窗确认
+window.addEventListener('beforeunload', e => { if(uploading){ e.preventDefault(); e.returnValue = ''; } });
+
+// —— Claude 提的问题 ——
+// 处理说明里「需要你确认：」那一段，按编号拆成一条条问题；写「无」就是没有
+// 返回 { items: 问题列表, rest: 去掉这一段之后的说明 }，黄框和说明各显示各的，不重复
+function splitAsk(log){
+  log = log || '';
+  const m = log.match(/需要(?:你)?确认[：:]\s*/);
+  if(!m) return { items: [], rest: log };
+  const start = m.index, bodyStart = m.index + m[0].length;
+  let body = log.slice(bodyStart);
+  const cut = body.search(/\n\s*\n(?!\s*\d+[.、．])/);   // 空行后不是编号 = 这一段结束
+  const after = cut >= 0 ? body.slice(cut) : '';
+  if(cut >= 0) body = body.slice(0, cut);
+  body = body.trim();
+  if(!body || /^无[。.]?$/.test(body)) return { items: [], rest: log };
+  const items = body.split(/\n(?=\s*\d+[.、．])/)
+    .map(x => x.replace(/^\s*\d+[.、．]\s*/, '').trim()).filter(Boolean);
+  return { items: items.length ? items : [body], rest: (log.slice(0, start) + after).trim() };
+}
+function questions(log){ return splitAsk(log).items; }
+
+// 点「回复」/「接着改」：切到对应类型，要求框里预先写好编号，光标停在后面
+function replyTo(id, k, n){
+  if(k !== kind) switchKind(k);
+  const b = document.getElementById('brief');
+  b.value = n ? `回复 #${id}：\n` + Array.from({length:n}, (_, i) => `${i+1}. `).join('\n')
+              : `接着 #${id} 改：\n`;
+  b.focus();
+  const pos = n ? b.value.indexOf('1. ') + 3 : b.value.length;
+  b.setSelectionRange(pos, pos);
+  b.scrollIntoView({ behavior:'smooth', block:'center' });
 }
 
 function when(s){
@@ -420,11 +472,16 @@ async function refresh(){
   // 这种要明说，不能只显示「排队中」让她干等；但也得讲清楚不是她的问题。
   const isRetrying = t => t.status === 'queued' && t.error;
 
-  box.innerHTML = mine.map(t => `
+  box.innerHTML = mine.map(t => {
+    const finished = t.status === 'done' || t.status === 'needs_input';
+    const sp = finished ? splitAsk(tail(t.log || '')) : { items: [], rest: '' };
+    const qs = sp.items;
+    return `
     <div class="task${freshIds.includes(t.id) ? ' fresh' : ''}">
       <div class="task-top">
         <span class="st ${isRetrying(t) ? 'retrying' : t.status}">${
           isRetrying(t) ? '等待重试' : (label[t.status]||t.status)}</span>
+        ${qs.length ? `<span class="st ask">待确认 ${qs.length}</span>` : ''}
         <span class="task-brief">${esc((t.brief||'').trim())}</span>
         <span class="task-time">${when(t.created_at)}</span>
       </div>
@@ -432,10 +489,14 @@ async function refresh(){
         `<a class="dl" href="${r.url}" download>↓ ${esc(r.name)}</a>`).join('')}
       ${isRetrying(t) ? `<div class="sys-note">处理服务暂时不可用（${esc(t.error)}），
         你的文件和要求都还在，会自动重试，不用重新提交。</div>` : ''}
-      ${t.status==='done' && t.log ? `<div class="task-log">${esc(tail(t.log))}</div>` : ''}
-      ${t.status==='needs_input' && t.log ? `<div class="task-log">${esc(tail(t.log))}</div>` : ''}
+      ${finished && sp.rest ? `<div class="task-log">${esc(sp.rest)}</div>` : ''}
       ${t.status==='failed' ? `<div class="task-log">${esc(t.error||'未知错误')}</div>` : ''}
-    </div>`).join('');
+      ${qs.length ? `<div class="ask-box"><div class="ask-t">需要你确认（${qs.length}）</div>
+        <ol>${qs.map(q => `<li>${esc(q)}</li>`).join('')}</ol>
+        <button class="reply" onclick="replyTo(${t.id},'${t.kind}',${qs.length})">回复</button></div>`
+        : finished ? `<button class="cont" onclick="replyTo(${t.id},'${t.kind}',${t.status==='needs_input' ? 1 : 0})">${
+            t.status==='needs_input' ? '补充' : '接着改'}</button>` : ''}
+    </div>`; }).join('');
 }
 
 // —— 完成提示 ——
@@ -463,12 +524,13 @@ function checkDone(rows){
   const where = freshKind === kind ? '' : `（${freshKind === 'ppt' ? 'PPT' : 'Excel'}）`;
 
   const onlyReply = freshRows.every(t => t.status === 'needs_input');
+  const asks = freshRows.reduce((n, t) => n + questions(t.log).length, 0);
   document.getElementById('toast-text').textContent =
     onlyReply
       ? `有回复了${where}：需要你补充一些信息`
       : fresh.length === 1
-        ? `处理好了${where}：${names[0] || '文件已完成'}`
-        : `${fresh.length} 个任务有结果了${where}`;
+        ? (asks ? `处理好了${where}，有 ${asks} 处需要你确认` : `处理好了${where}：${names[0] || '文件已完成'}`)
+        : `${fresh.length} 个任务有结果了${where}${asks ? `，有 ${asks} 处需要你确认` : ''}`;
   document.getElementById('toast').classList.add('show');
   // 切到别的标签页也看得到
   document.title = `(${fresh.length}) ${BASE_TITLE}`;
