@@ -359,15 +359,27 @@ function note(text, cls){
 
 // 所有读写都走 Edge Function。数据表对匿名完全关闭，邀请码在服务端校验，
 // 所以这个页面里没有任何密钥，看源码也拿不到东西。
-async function api(action, payload={}){
-  const r = await fetch(CONFIG.apiUrl, {
-    method: 'POST',
-    headers: { 'Content-Type':'application/json' },
-    body: JSON.stringify({ action, code: localStorage.getItem('tb_code'), ...payload }),
-  });
-  const data = await r.json().catch(() => ({ error: '服务没有响应' }));
-  if(!r.ok) throw new Error(data.error || ('请求失败 ' + r.status));
-  return data;
+// 网络抖一下（Safari 报 Load failed、Chrome 报 Failed to fetch）就自动重试，
+// 被限流（429）就等几秒再试。retries=0 用于提交：提交不能盲目重试，免得建出两条任务。
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function api(action, payload={}, retries=3){
+  for(let n = 0; ; n++){
+    let r;
+    try{
+      r = await fetch(CONFIG.apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type':'application/json' },
+        body: JSON.stringify({ action, code: localStorage.getItem('tb_code'), ...payload }),
+      });
+    }catch(e){
+      if(n < retries){ await sleep(1500 * (n + 1)); continue; }
+      const err = new Error('网络不稳，没连上服务器'); err.net = true; throw err;
+    }
+    if(r.status === 429 && n < retries){ await sleep(5000); continue; }
+    const data = await r.json().catch(() => ({ error: '服务没有响应' }));
+    if(!r.ok) throw new Error(data.error || ('请求失败 ' + r.status));
+    return data;
+  }
 }
 
 function upload(file, url, onProgress){
@@ -396,20 +408,42 @@ async function submit(){
       const f = queue[i];
       const bar = document.querySelectorAll('.file')[i].querySelector('.bar');
       bar.style.display = 'block';
-      const { url, key } = await api('presign', { name: f.name, type: f.type });
-      uploading = true;
-      await upload(f, url, p => {
-        bar.querySelector('i').style.width = (p*100)+'%';
-        btn.textContent = `上传中 ${Math.round((i + p) / queue.length * 100)}%，请勿关闭页面`;
-      });
+      // 断了重试 3 次，每次重新拿上传链接
+      let key;
+      for(let tryN = 0; ; tryN++){
+        try{
+          const pre = await api('presign', { name: f.name, type: f.type });
+          key = pre.key;
+          uploading = true;
+          await upload(f, pre.url, p => {
+            bar.querySelector('i').style.width = (p*100)+'%';
+            btn.textContent = `上传中 ${Math.round((i + p) / queue.length * 100)}%，请勿关闭页面`;
+          });
+          break;
+        }catch(e){
+          if(tryN >= 2) throw new Error(`「${f.name}」${e.net ? '网络不稳，没连上服务器' : e.message}（已自动重试 3 次）`);
+          btn.textContent = `「${f.name}」上传中断，正在重试…`;
+          await sleep(3000 * (tryN + 1));
+        }
+      }
       files.push({ name: f.name, key, size: f.size });
     }
 
     btn.textContent = '提交中…';
-    await api('submit', {
-      kind, brief, files,
-      submitter: document.getElementById('who').value.trim() || null,
-    });
+    const payload = { kind, brief, files, submitter: document.getElementById('who').value.trim() || null };
+    for(let n = 0; ; n++){
+      try{ await api('submit', payload, 0); break; }
+      catch(e){
+        if(!e.net || n >= 2) throw e;
+        // 没收到回应不等于没提交上：先看看后台是不是已经有了，免得建出两条一样的任务
+        await sleep(2000 * (n + 1));
+        try{
+          const { tasks } = await api('list');
+          const recent = Date.now() - 10 * 60 * 1000;
+          if((tasks || []).some(t => t.brief === brief && new Date(t.created_at).getTime() > recent)) break;
+        }catch(_){}
+      }
+    }
 
     // 回复过的那条，「待确认」就不再高亮
     const rm = brief.match(/^\s*回复\s*#(\d+)/);
@@ -419,7 +453,9 @@ async function submit(){
     document.getElementById('brief').value = '';
     refresh();
   }catch(e){
-    note('出错了：' + e.message, 'err');
+    note(e.net
+      ? '网络不稳，没连上服务器（已自动重试）。你填的内容和选的文件都还在，稍等一会儿再点一次「提交」。'
+      : '出错了：' + e.message + '。你填的内容和选的文件都还在，可以再点一次「提交」。', 'err');
   }finally{
     uploading = false;
     btn.disabled = false; btn.textContent = '提交';
